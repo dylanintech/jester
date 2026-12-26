@@ -14,4 +14,6 @@ them are free to use. Only the T asks for credit.
 
 What was made here from them is under the same licence as the code, [0BSD](../LICENSE.md).
 
+`screenshot.webp` is the real list, with made-up sessions.
+
 Without `logo.webp`, or with `stickers = "off"`, jester runs with a plain title.

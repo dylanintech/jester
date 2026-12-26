@@ -1,5 +1,7 @@
 # jester
 
+<img src="assets/screenshot.webp" width="900" alt="jester's list of sessions in a circus tent, under a logo of a jester hat and illuminated letters. Each running session says if it is working, done, or needs permission.">
+
 A pull request view of a Claude Code session, one turn at a time, in a
 [Rex](https://www.superlogical.com/rex) split beside it. Scroll the session and the diff
 follows. Step through the diffs and the session follows.
