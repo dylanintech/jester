@@ -1,0 +1,22 @@
+{
+  "name": "jester",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What your coding agent changed, turn by turn, beside the session.",
+  "license": "0BSD",
+  "engines": {
+    "bun": ">=1.3.14"
+  },
+  "bin": {
+    "jester": "bin/jester"
+  },
+  "scripts": {
+    "test": "bun test",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}

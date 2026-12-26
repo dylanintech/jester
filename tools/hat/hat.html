@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- The hat of the logo: modelled, painted and lit in one shader. Render it with ./render.sh -->
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style><canvas id=c width=1600 height=1280></canvas>
+<script type=x-shader id=f>#version 300 es
+precision highp float; out vec4 O; uniform vec2 R, J;
+#define PI 3.14159265
+float dot2(vec3 v){return dot(v,v);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+// how far p is from the curve A-B-C, and how far along it the nearest point is: a few guesses, then Newton
+vec2 curve(vec3 p,vec3 A,vec3 B,vec3 C){
+  vec3 u=2.*(B-A),w=A-2.*B+C,o=A-p; float t=0.,m=1e9;
+  for(int i=0;i<=8;i++){float x=float(i)/8.,d=dot2(o+(u+w*x)*x);if(d<m){m=d;t=x;}}
+  for(int i=0;i<4;i++){vec3 q=o+(u+w*t)*t,v=u+2.*w*t;t=clamp(t-dot(q,v)/max(dot(v,v)+2.*dot(q,w),.05*dot(v,v)),0.,1.);}
+  return vec2(length(o+(u+w*t)*t),t);}
+// the four horns: where each starts, bends to and ends
+const vec3 HA[4]=vec3[4](vec3(-.27,.10,.12),vec3(.28,.10,.12),vec3(-.24,.14,-.26),vec3(.24,.14,-.26));
+const vec3 HB[4]=vec3[4](vec3(-1.18,1.78,.50),vec3(1.12,1.72,.62),vec3(-1.12,2.52,-.62),vec3(1.40,2.42,-.60));
+const vec3 HC[4]=vec3[4](vec3(-1.62,-.34,.62),vec3(1.36,-.36,.92),vec3(-1.98,.66,-.70),vec3(2.10,.42,-.66));
+float thick(float t){return mix(.47,.095,pow(t,.80));}
+float horn(vec3 p,int i,out float t){vec2 h=curve(p,HA[i],HB[i],HC[i]);t=h.y;return h.x-thick(h.y);}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+vec3 bellAt(int i){return HC[i]+vec3(0,-.20,0);}
+float bell(vec3 p){float r=length(p),d=r-.155;d=smin(d,length(vec2(length(p.xz)-.150,p.y))-.022,.02);
+  d=max(d,-(max(abs(p.x)-.018,p.y+.03)));d=max(d,-(length(vec2(abs(p.x)-.0,p.y+.045))-.035));
+  return min(d,length(vec2(length(p.xy-vec2(0,.175))-.035,p.z))-.014);}
+const float RB=.74;
+float tooth(float a){return abs(fract(a*10./(2.*PI))-.5)*2.;}
+float band(vec3 p){float a=atan(p.x,p.z),r=length(p.xz)-(RB+.10*smoothstep(-.3,.3,p.y));float top=.0+.21*tooth(a);
+  float d=max(abs(r)-.035,max(p.y-top,-.30-p.y))-.012; d=min(d,length(vec2(r-.01,p.y+.29))-.055); return min(d,length(vec2(r-.015,p.y+.06))-.028);}
+float beads(vec3 p){float n=10.,k=2.*PI/n,a=atan(p.x,p.z);a=mod(a,k)-k*.5+k*.5;a=a-k*step(k*.5,a);float r=length(p.xz);vec3 q=vec3(sin(a)*r,p.y-.245,cos(a)*r-(RB+.10));return length(q)-.062;}
+float gems(vec3 p){float n=10.,k=2.*PI/n,a=atan(p.x,p.z)+k*.5;a=mod(a,k);a=a-k*step(k*.5,a);float r=length(p.xz);vec3 q=vec3(sin(a)*r,p.y+.175,cos(a)*r-(RB+.055));return (length(q/vec3(1.25,1.,.8))-.068)*.8;}
+int id; float map(vec3 p){float d=1e9,t;id=0;
+  for(int i=0;i<4;i++){float h=horn(p,i,t);if(h<d){d=h;id=i;}float b=length(p-bellAt(i))-.24;b=b<.05?bell(p-bellAt(i)):b;if(b<d){d=b;id=4;}}
+  float o=length(p-vec3(0,-.02,0))-1.15;if(o>.05)d=min(d,o);else{float b=band(p)*.7;if(b<d){d=b;id=5;}b=gems(p);if(b<d){d=b;id=6;}b=beads(p);if(b<d){d=b;id=7;}}
+  return d;}
+vec3 nor(vec3 p){vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
+float hash(vec3 p){uvec3 q=uvec3(ivec3(p)+4096);uint n=q.x*73856093u^q.y*19349663u^q.z*83492791u;n=(n^(n>>13))*1274126177u;return float((n^(n>>16))&65535u)/65535.;}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float shadow(vec3 p,vec3 l){float s=1.,t=.03;for(int i=0;i<40;i++){float h=map(p+l*t);s=min(s,9.*h/t);t+=clamp(h,.02,.2);if(s<.01||t>4.)break;}return clamp(s,0.,1.);}
+// a photographer's room: a big soft light above on the left, a strip on the right, a warm floor
+vec3 room(vec3 d){vec3 c=mix(vec3(.10,.07,.06),vec3(.42,.40,.42),smoothstep(-.5,.9,d.y));
+  c+=vec3(3.2,3.,2.7)*smoothstep(.80,.93,dot(d,normalize(vec3(-.55,.75,.55))));c+=vec3(1.5,1.6,1.9)*smoothstep(.12,.0,abs(d.x-.80))*smoothstep(-.3,.2,d.y);
+  return c+vec3(.35,.16,.07)*smoothstep(-.1,-.9,d.y);}
+float edge(float x,float w){return smoothstep(-w,w,x);}
+const vec3 RED=vec3(.42,.010,.014),CREAM=vec3(.74,.60,.36),BLUE=vec3(.012,.045,.24),GOLD=vec3(.78,.42,.08),GREEN=vec3(.018,.12,.06),INK=vec3(.018,.016,.02);
+vec3 paint(int i,vec3 p,out float metal){metal=0.;float t;horn(p,i,t);vec3 A=HA[i],B=HB[i],C=HC[i],c=mix(mix(A,B,t),mix(B,C,t),t),g=normalize(mix(B-A,C-B,t)),b=normalize(cross(B-A,C-B)),n=cross(b,g),d=p-c;
+  float a=atan(dot(d,b),dot(d,n))/(2.*PI),w=.03,s; // a goes round it, t along it
+  if(i==0){float u=a*4.,v=t*7.;float x=fract(u+v)-.5,y=fract(u-v)-.5;s=edge(x*y*8.,.12);vec3 k=mix(RED,CREAM,s);float line=min(abs(x),.5-abs(x));line=min(line,min(abs(y),.5-abs(y)));float m=1.-smoothstep(.035,.06,line);metal=m;return mix(k,GOLD,m);}
+  if(i==1){float N=t>.625?3.:6.;vec2 q=vec2(a*N,t*8.);q.x+=.5*mod(floor(q.y),2.);vec2 f=(fract(q)-.5)*vec2(2.*PI*thick(t)/N,2.*length(mix(B-A,C-B,t))/8.);float r=length(f)/min(.155,.42*thick(t)+.055),k=atan(f.x,f.y);float m=1.-smoothstep(.50,.56,r*(1.-.27*cos(k*5.)));metal=m;return mix(BLUE,GOLD,m);}
+  if(i==2){s=fract(t*6.+a);float m=edge(.5-abs(s-.5)-.25,w);float l=1.-smoothstep(.02,.045,abs(abs(s-.5)-.25));metal=l;return mix(mix(GREEN,CREAM,m),GOLD,l);}
+  float u=a*8.,v=t*13.;s=(fract(u*.5)-.5)*(fract(v*.5)-.5);return mix(INK,CREAM,edge(sin(u*PI)*sin(v*PI),.07));}
+void main(){vec2 uv=(gl_FragCoord.xy+J-.5*R)/R.y;vec3 ro=vec3(.0,2.05,8.6),ta=vec3(.10,.42,0.);vec3 f=normalize(ta-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);vec3 rd=normalize(f*2.60+uv.x*r+uv.y*u);
+  float t=6.,d=0.;int k=0;bool hit=false;for(int i=0;i<320;i++){d=map(ro+rd*t);if(d<.0008){hit=true;break;}t+=d*.7;if(t>12.)break;}
+  if(!hit){O=vec4(0);return;}
+  map(ro+rd*t);k=id;vec3 p=ro+rd*t,n=nor(p);float metal=0.,gloss=1.;vec3 al;
+  if(k<4){al=paint(k,p,metal);float z=noise(p*9.)*.6+noise(p*23.)*.4;al*=.62+.42*z;float w1=noise(p*5.+7.),cr=abs(noise(p*vec3(15.,19.,15.)+2.*w1)-.5);
+    al*=mix(.55,1.,smoothstep(.0,.028,cr)*.6+.4);al=mix(al,vec3(.30,.17,.07),.38*smoothstep(.64,.82,noise(p*13.+3.)*.65+noise(p*41.)*.35));n=normalize(n+.05*(vec3(noise(p*17.),noise(p*17.+5.),noise(p*17.+11.))-.5));}
+  else if(k<6){al=vec3(.88,.50,.12)*(.70+.5*noise(p*11.));metal=1.;vec3 q=p*26.;n=normalize(n+.13*(vec3(noise(q),noise(q+9.),noise(q+21.))-.5));}
+  else{float a=atan(p.x,p.z);float m=mod(floor(a*10./(2.*PI)+(k==7?.5:0.)),3.);al=k==6?vec3(.42,.0,.012):(m<.5?vec3(.03,.13,.55):m<1.5?vec3(.55,.02,.03):vec3(.04,.33,.16));gloss=1.6;}
+  vec3 l=normalize(vec3(-.55,.95,.75)),v=-rd,h=normalize(l+v);float sh=shadow(p+n*.004,l),ao=1.;for(int i=1;i<6;i++){float e=.05*float(i);ao-=(e-map(p+n*e))*.75/float(i);}ao=clamp(ao,.12,1.);
+  float nl=max(dot(n,l),0.),fr=pow(1.-max(dot(n,v),0.),5.);vec3 rf=room(reflect(rd,n));float occ=mix(.35,1.,sh)*ao;
+  vec3 dif=al*(vec3(1.,.95,.88)*nl*sh*2.5+vec3(.50,.52,.62)*(.5+.5*n.y)*ao+vec3(.35,.20,.12)*max(-n.y,0.)*ao+vec3(.35,.40,.6)*max(dot(n,normalize(vec3(.9,.1,.4))),0.)*ao);
+  vec3 coat=rf*(.045+.6*fr)*gloss*occ+vec3(1.,.97,.9)*pow(max(dot(n,h),0.),110.)*.9*sh;
+  vec3 met=al*(rf*1.15*occ+vec3(1.,.93,.8)*nl*sh*.55+.10*ao)+al*pow(max(dot(n,h),0.),45.)*1.6*sh;
+  if(k==6||k==7)dif+=al*1.4*pow(max(dot(n,-l*vec3(1,1,-1)),0.),2.);
+  vec3 c=mix(dif+coat,met,metal);
+  c*=.66;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);}
+</script>
+<script>
+const c=document.getElementById('c'),g=c.getContext('webgl2',{alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
+const s=(t,x)=>{const o=g.createShader(t);g.shaderSource(o,x);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.title='ERR '+g.getShaderInfoLog(o),console.error(g.getShaderInfoLog(o));return o};
+const p=g.createProgram();g.attachShader(p,s(g.VERTEX_SHADER,`#version 300 es
+void main(){vec2 v=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(v,0,1);}`));g.attachShader(p,s(g.FRAGMENT_SHADER,document.getElementById('f').textContent));g.linkProgram(p);g.useProgram(p);
+g.uniform2f(g.getUniformLocation(p,'R'),c.width,c.height);g.uniform2f(g.getUniformLocation(p,'J'),0,0);g.enable(g.SCISSOR_TEST);
+for(let y=0;y<c.height;y+=160)for(let x=0;x<c.width;x+=160){g.scissor(x,y,160,160);g.drawArrays(g.TRIANGLES,0,3);g.finish()}
+</script>
