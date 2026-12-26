@@ -154,14 +154,13 @@ export async function reports(blocks: string[]): Promise<Map<string, Report[]>> 
   }
 }
 
-/** Go to a pane, in whichever Rex session it is. */
+/** Go to a pane, in whichever Rex session and tab it is. */
 export function focus(block: string): boolean {
   if (!rex(["focus", "-s", block, block]).ok) return false;
   try {
-    // Rex finds a pane only in the session it is told, and shows another only when asked to.
+    // That moved the server's focus. What the app shows is its own: it changes tab only when asked.
     const at = JSON.parse(rex(["block", "inspect", "-s", block, block, "--json"]).out);
-    const here = process.env.REX_BLOCK ? JSON.parse(rex(["block", "inspect", "-s", process.env.REX_BLOCK, process.env.REX_BLOCK, "--json"]).out).session_id : null;
-    return at.session_id === here || rex(["do", "session.select", `session_id=${at.session_id}`, `window_id=${at.block.window_id}`]).ok;
+    return rex(["do", "session.select", `session_id=${at.session_id}`, `window_id=${at.block.window_id}`]).ok;
   } catch {
     return false;
   }
